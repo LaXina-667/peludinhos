@@ -19,7 +19,7 @@ def test_single_pair_triple_classification() -> None:
     dru = combo("7♦", "7♣")
     assert dru.type == "pair"
     assert dru.label == "dru-dru"
-    assert dru.strength == (4,)
+    assert dru.strength == (4, 3)
     tri = combo("7♦", "7♣", "7♠")
     assert tri.type == "triple"
     assert tri.strength == (4,)
@@ -101,10 +101,19 @@ def test_pair_only_beats_same_type_higher() -> None:
     trio_sevens = combo("7♦", "7♣", "7♠")
     assert beats(pair_eights, pair_sevens)
     assert not beats(pair_sevens, pair_eights)
-    assert not beats(pair_sevens, combo("7♠", "7♥"))
+    assert beats(pair_sevens, combo("7♠", "7♥"))
     assert not beats(single_two, pair_sevens)
     assert not beats(trio_sevens, pair_sevens)
     assert not beats(pair_sevens, single_two)
+
+
+def test_suit_breaks_single_and_pair_ties_after_rank() -> None:
+    assert beats(combo("8♠"), combo("8♥"))
+    assert beats(combo("8♠"), combo("8♦"))
+    assert not beats(combo("8♠"), combo("8♣"))
+    assert beats(combo("8♠"), combo("7♣"))
+    assert beats(combo("9♦", "9♣"), combo("9♦", "9♥"))
+    assert not beats(combo("9♦", "9♠"), combo("10♦", "10♥"))
 
 
 def test_single_two_beats_single_ace() -> None:
@@ -139,6 +148,25 @@ def test_five_card_comparisons() -> None:
     assert not beats(straight_low, flush_low)
     assert not beats(straight_low, straight_low)
     assert not beats(flush_high, full_low)
+
+
+def test_suit_breaks_ties_for_five_card_arrangements() -> None:
+    straight_spade = combo("3♦", "4♥", "5♦", "6♥", "7♠")
+    straight_club = combo("3♥", "4♦", "5♥", "6♦", "7♣")
+    assert beats(straight_club, straight_spade)
+    assert not beats(straight_spade, straight_club)
+
+    flush_spade = combo("3♠", "5♠", "7♠", "9♠", "J♠")
+    flush_club = combo("3♣", "5♣", "7♣", "9♣", "J♣")
+    assert beats(flush_club, flush_spade)
+
+    full_spade = combo("9♦", "9♥", "9♠", "4♦", "4♥")
+    full_club = combo("9♦", "9♥", "9♣", "4♠", "4♣")
+    assert beats(full_club, full_spade)
+
+    straight_flush_spade = combo("3♠", "4♠", "5♠", "6♠", "7♠")
+    straight_flush_club = combo("3♣", "4♣", "5♣", "6♣", "7♣")
+    assert beats(straight_flush_club, straight_flush_spade)
 
 
 def test_five_card_same_category_only_mode() -> None:

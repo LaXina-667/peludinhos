@@ -1,7 +1,8 @@
 (() => {
   "use strict";
 
-  const RANKS = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A", "2"];
+  const RANKS = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "K", "Q", "A", "2"];
+  const SUITS = ["♦", "♥", "♠", "♣"];
   const FIVE_ORDER = ["straight", "flush", "full_house", "straight_flush"];
   const SUIT_NAMES = { "♠": "espadas", "♥": "copas", "♦": "ouros", "♣": "paus" };
   const NICKNAMES = { "3♦": "MAMBAIA", "Q♣": "RONALDO" };
@@ -53,6 +54,17 @@
 
   function suitOf(code) {
     return code.slice(-1);
+  }
+
+  function highestCardSuit(codes) {
+    const highest = codes.reduce((best, code) => {
+      const rank = RANKS.indexOf(rankOf(code));
+      const bestRank = RANKS.indexOf(rankOf(best));
+      const suit = SUITS.indexOf(suitOf(code));
+      const bestSuit = SUITS.indexOf(suitOf(best));
+      return rank > bestRank || (rank === bestRank && suit > bestSuit) ? code : best;
+    });
+    return SUITS.indexOf(suitOf(highest));
   }
 
   function seatName(state, index) {
@@ -131,12 +143,18 @@
     const r = codes.map((code) => RANKS.indexOf(rankOf(code)));
     if (r.some((x) => x < 0)) return null;
     if (n === 1) {
-      return { type: "single", size: 1, strength: [r[0]], label: `${TYPE_LABELS.single} ${RANKS[r[0]]}` };
+      return {
+        type: "single",
+        size: 1,
+        strength: [r[0], SUITS.indexOf(suitOf(codes[0]))],
+        label: `${TYPE_LABELS.single} ${RANKS[r[0]]}`,
+      };
     }
     if (n === 2 || n === 3) {
       if (!r.every((x) => x === r[0])) return null;
       const type = n === 2 ? "pair" : "triple";
-      return { type, size: n, strength: [r[0]], label: `${TYPE_LABELS[type]} DE ${RANKS[r[0]]}` };
+      const strength = n === 2 ? [r[0], highestCardSuit(codes)] : [r[0]];
+      return { type, size: n, strength, label: `${TYPE_LABELS[type]} DE ${RANKS[r[0]]}` };
     }
     const counts = {};
     r.forEach((x) => {
@@ -151,7 +169,12 @@
     const straight = uniq.length === 5 && uniq[4] - uniq[0] === 4;
     const top = uniq[uniq.length - 1];
     if (straight && flush) {
-      return { type: "straight_flush", size: 5, strength: [top], label: `STRAIGHT FLUSH ATÉ ${RANKS[top]}` };
+      return {
+        type: "straight_flush",
+        size: 5,
+        strength: [top, highestCardSuit(codes)],
+        label: `STRAIGHT FLUSH ATÉ ${RANKS[top]}`,
+      };
     }
     if (vals.includes(4)) return null;
     if (vals.length === 2 && vals.includes(3)) {
@@ -160,7 +183,7 @@
       return {
         type: "full_house",
         size: 5,
-        strength: [trip, pair],
+        strength: [trip, pair, highestCardSuit(codes)],
         label: `FULL HOUSE DE ${RANKS[trip]} COM ${RANKS[pair]}`,
       };
     }
@@ -168,12 +191,17 @@
       return {
         type: "flush",
         size: 5,
-        strength: r.slice().sort((a, b) => b - a),
+        strength: [...r.slice().sort((a, b) => b - a), highestCardSuit(codes)],
         label: `FLUSH ATÉ ${RANKS[top]}`,
       };
     }
     if (straight) {
-      return { type: "straight", size: 5, strength: [top], label: `SEQUÊNCIA ATÉ ${RANKS[top]}` };
+      return {
+        type: "straight",
+        size: 5,
+        strength: [top, highestCardSuit(codes)],
+        label: `SEQUÊNCIA ATÉ ${RANKS[top]}`,
+      };
     }
     return null;
   }

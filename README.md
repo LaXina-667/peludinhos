@@ -76,7 +76,7 @@ Alternativas: qualquer host que rode Python/Docker com WebSocket funciona (tem u
 1. Baralho completo (52 cartas, sem coringa) dividido pra 4 pessoas — 13 pra cada.
 2. Quem tem o **3♦ (a mambaia)** abre o jogo. A vez anda no sentido da mesa.
 3. Dá pra jogar **1, 2, 3 ou 5 cartas**: carta, **dru-dru** (dupla), trio, ou um arranjo de pôquer (sequência, flush, full house ou straight flush — **quadra não existe**).
-4. Pra **matar**, o arranjo tem que ser do mesmo tamanho e maior. Dru-dru só cai pra dru-dru.
+4. Pra **matar**, o arranjo tem que ser do mesmo tamanho e maior. O valor vem primeiro; em empate, desempata pelo naipe (♦ < ♥ < ♠ < ♣). Em cartas soltas e duplas vale o naipe da carta mais alta; em arranjos de 5, comparam-se os valores e depois o naipe da carta mais alta. Dru-dru só cai pra dru-dru.
 5. Quem não mata, passa. Se ninguém matar, a **mesada limpa** e quem jogou por último lidera de novo.
 6. Quem esvaziar a mão primeiro grita **PELUDINHOS!** e leva a mesa.
 
@@ -90,7 +90,6 @@ Essas decisões estão implementadas, mas precisam do aval do Jaspion (e podem v
 - A primeira jogada do jogo precisa **conter** o 3♦.
 - Pode passar mesmo tendo jogo? Hoje sim (menos pra quem lidera a mesada).
 - Quem passa fica fora da rodada até a mesada limpar.
-- Naipes não desempatam nada; dois arranjos do mesmo valor não se matam.
 - Arranjos de 5 seguem a hierarquia do pôquer: straight < flush < full house < straight flush. Quadra não existe (confirmado pelo Jaspion).
 - O 2 pode entrar em sequência como carta mais alta (J-Q-K-A-2).
 - A partida acaba na hora que alguém bate (sem placar por posição).
