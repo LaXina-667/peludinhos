@@ -66,8 +66,6 @@ def test_five_card_classification(codes, kind) -> None:
         ("A♦", "3♣", "4♠", "5♥", "2♣"),
         ("3♦", "4♣", "5♠", "6♥", "2♣"),
         ("3♦", "5♣", "7♠", "9♥", "J♣"),
-        ("K♦", "K♣", "K♠", "K♥", "3♣"),
-        ("K♦", "K♣", "K♠", "K♥", "A♣"),
     ],
 )
 def test_junk_five_cards_rejected(codes) -> None:
@@ -75,11 +73,38 @@ def test_junk_five_cards_rejected(codes) -> None:
         combo(*codes)
 
 
-def test_four_of_a_kind_does_not_exist() -> None:
-    with pytest.raises(ComboError, match="Quadra não existe"):
-        combo("6♦", "6♣", "6♠", "6♥", "3♣")
-    with pytest.raises(ComboError, match="Quadra não existe"):
-        combo("6♦", "6♣", "6♠", "6♥", "A♣")
+@pytest.mark.parametrize(
+    "codes",
+    [
+        ("K♦", "K♣", "K♠", "K♥", "3♣"),
+        ("K♦", "K♣", "K♠", "K♥", "A♣"),
+    ],
+)
+def test_four_of_a_kind_is_a_valid_five_card_arrangement(codes) -> None:
+    quad = combo(*codes)
+    assert quad.type == "four"
+    assert quad.size == 5
+
+
+def test_higher_four_of_a_kind_beats_lower_four_of_a_kind() -> None:
+    quad_sixes = combo("6♦", "6♣", "6♠", "6♥", "3♣")
+    quad_sevens = combo("7♦", "7♣", "7♠", "7♥", "4♣")
+    assert beats(quad_sevens, quad_sixes)
+    assert not beats(quad_sixes, quad_sevens)
+
+
+def test_four_of_a_kind_beats_full_house() -> None:
+    quad_sixes = combo("6♦", "6♣", "6♠", "6♥", "3♣")
+    full_house = combo("5♦", "5♣", "5♠", "4♦", "4♣")
+    assert beats(quad_sixes, full_house)
+    assert not beats(full_house, quad_sixes)
+
+
+def test_four_of_a_kind_loses_to_straight_flush() -> None:
+    quad_sixes = combo("6♦", "6♣", "6♠", "6♥", "3♦")
+    straight_flush = combo("10♣", "J♣", "K♣", "Q♣", "A♣")
+    assert beats(straight_flush, quad_sixes)
+    assert not beats(quad_sixes, straight_flush)
 
 
 def test_two_in_sequence_is_configurable() -> None:

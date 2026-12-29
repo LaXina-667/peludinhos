@@ -49,8 +49,6 @@ Preenche aqui conforme o Jaspion for confirmando/corrigindo (ou abre uma issue):
 - [ ] #8 arranjos de 5: hierarquia de pôquer entre tipos
 - [X] #9 o 2 entra em sequência
 - [ ] #12 fim de jogo e pontuação
-- [ ] #14 Ronaldo tem poder?
-- [ ] existe algum valor originário do truco? (p.ex.: 7 de ouros ou zap têm valor especial?)
 - [Pendente] Jargões e nomes de jogadas (o que mais a mesa fala?)
 - [Pendente] Regras que faltaram (algo sobre "bomba", "mambaia", contagem de cartas, revanche?)
 
