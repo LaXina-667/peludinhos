@@ -2,10 +2,9 @@
   "use strict";
 
   const RANKS = ["3", "4", "5", "6", "7", "8", "9", "10", "J", "K", "Q", "A", "2"];
-  const SUITS = ["♦", "♥", "♠", "♣"];
-  const FIVE_ORDER = ["straight", "flush", "full_house", "straight_flush"];
+  const FIVE_ORDER = ["straight", "flush", "full_house", "four", "straight_flush"];
   const SUIT_NAMES = { "♠": "espadas", "♥": "copas", "♦": "ouros", "♣": "paus" };
-  const NICKNAMES = { "3♦": "MAMBAIA", "Q♣": "RONALDO" };
+  const NICKNAMES = { "3♦": "VISÃO DOURADA", "Q♣": "RONALDO" };
   const TYPE_LABELS = {
     single: "CARTA",
     pair: "DRU-DRU",
@@ -13,6 +12,7 @@
     straight: "SEQUÊNCIA",
     flush: "FLUSH",
     full_house: "FULL HOUSE",
+    four: "QUADRA",
     straight_flush: "STRAIGHT FLUSH",
   };
   const EMPTY_HINT = "toca nas cartas pra montar um arranjo (1, 2, 3 ou 5)";
@@ -28,6 +28,7 @@
     name: "",
     token: "",
     invite: "",
+    pending: null,
     ws: null,
     connected: false,
     state: null,
@@ -54,17 +55,6 @@
 
   function suitOf(code) {
     return code.slice(-1);
-  }
-
-  function highestCardSuit(codes) {
-    const highest = codes.reduce((best, code) => {
-      const rank = RANKS.indexOf(rankOf(code));
-      const bestRank = RANKS.indexOf(rankOf(best));
-      const suit = SUITS.indexOf(suitOf(code));
-      const bestSuit = SUITS.indexOf(suitOf(best));
-      return rank > bestRank || (rank === bestRank && suit > bestSuit) ? code : best;
-    });
-    return SUITS.indexOf(suitOf(highest));
   }
 
   function seatName(state, index) {
@@ -143,18 +133,12 @@
     const r = codes.map((code) => RANKS.indexOf(rankOf(code)));
     if (r.some((x) => x < 0)) return null;
     if (n === 1) {
-      return {
-        type: "single",
-        size: 1,
-        strength: [r[0], SUITS.indexOf(suitOf(codes[0]))],
-        label: `${TYPE_LABELS.single} ${RANKS[r[0]]}`,
-      };
+      return { type: "single", size: 1, strength: [r[0]], label: `${TYPE_LABELS.single} ${RANKS[r[0]]}` };
     }
     if (n === 2 || n === 3) {
       if (!r.every((x) => x === r[0])) return null;
       const type = n === 2 ? "pair" : "triple";
-      const strength = n === 2 ? [r[0], highestCardSuit(codes)] : [r[0]];
-      return { type, size: n, strength, label: `${TYPE_LABELS[type]} DE ${RANKS[r[0]]}` };
+      return { type, size: n, strength: [r[0]], label: `${TYPE_LABELS[type]} DE ${RANKS[r[0]]}` };
     }
     const counts = {};
     r.forEach((x) => {
@@ -169,21 +153,25 @@
     const straight = uniq.length === 5 && uniq[4] - uniq[0] === 4;
     const top = uniq[uniq.length - 1];
     if (straight && flush) {
+      return { type: "straight_flush", size: 5, strength: [top], label: `STRAIGHT FLUSH ATÉ ${RANKS[top]}` };
+    }
+    if (vals.includes(4)) {
+      const quad = uniq.find((x) => counts[x] === 4);
+      const kicker = uniq.find((x) => x !== quad);
       return {
-        type: "straight_flush",
+        type: "four",
         size: 5,
-        strength: [top, highestCardSuit(codes)],
-        label: `STRAIGHT FLUSH ATÉ ${RANKS[top]}`,
+        strength: [quad, kicker],
+        label: `QUADRA DE ${RANKS[quad]} (KICKER ${RANKS[kicker]})`,
       };
     }
-    if (vals.includes(4)) return null;
     if (vals.length === 2 && vals.includes(3)) {
       const trip = uniq.find((x) => counts[x] === 3);
       const pair = uniq.find((x) => x !== trip);
       return {
         type: "full_house",
         size: 5,
-        strength: [trip, pair, highestCardSuit(codes)],
+        strength: [trip, pair],
         label: `FULL HOUSE DE ${RANKS[trip]} COM ${RANKS[pair]}`,
       };
     }
@@ -191,17 +179,12 @@
       return {
         type: "flush",
         size: 5,
-        strength: [...r.slice().sort((a, b) => b - a), highestCardSuit(codes)],
+        strength: r.slice().sort((a, b) => b - a),
         label: `FLUSH ATÉ ${RANKS[top]}`,
       };
     }
     if (straight) {
-      return {
-        type: "straight",
-        size: 5,
-        strength: [top, highestCardSuit(codes)],
-        label: `SEQUÊNCIA ATÉ ${RANKS[top]}`,
-      };
+      return { type: "straight", size: 5, strength: [top], label: `SEQUÊNCIA ATÉ ${RANKS[top]}` };
     }
     return null;
   }
@@ -252,6 +235,11 @@
       } else if (ui.invite && (ui.name || storedName())) {
         send({ type: "join", code: ui.invite, name: ui.name || storedName(), token: ui.token });
       }
+      if (ui.pending) {
+        const payload = ui.pending;
+        ui.pending = null;
+        send(payload);
+      }
     };
     ws.onmessage = (event) => {
       if (ui.ws !== ws) return;
@@ -301,8 +289,12 @@
 
   function sendAction(payload) {
     if (send(payload)) return true;
-    toast("sem conexão — tentando reconectar…", true);
-    connect();
+    ui.pending = payload;
+    const connecting = Boolean(ui.ws && ui.ws.readyState === WebSocket.CONNECTING);
+    if (!connecting) {
+      toast("sem conexão — tentando reconectar…", true);
+      connect();
+    }
     return false;
   }
 
@@ -367,6 +359,7 @@
       }
     }
     ui.state = null;
+    ui.pending = null;
     ui.selected.clear();
     ui.lastHandKey = "";
     ui.lastLogKey = "";
@@ -488,13 +481,13 @@
     if (!combo) {
       verdict.message =
         codes.length === 5
-          ? "5 CARTAS INVÁLIDAS — VALE SEQUÊNCIA, FLUSH, FULL HOUSE OU STRAIGHT FLUSH (SEM QUADRA)"
+          ? "5 CARTAS INVÁLIDAS — VALE SEQUÊNCIA, FLUSH, FULL HOUSE, QUADRA OU STRAIGHT FLUSH"
           : "ISSO NÃO É UM ARRANJO VÁLIDO (1, 2, 3 OU 5 CARTAS)";
       verdict.tone = "bad";
       return verdict;
     }
     if (game.mustInclude && !codes.includes(game.mustInclude)) {
-      verdict.message = `${combo.label} — MAS A PRIMEIRA JOGADA TEM QUE LEVAR A MAMBAIA (3♦)`;
+      verdict.message = `${combo.label} — MAS A PRIMEIRA JOGADA TEM QUE LEVAR A VISÃO DOURADA (3♦)`;
       verdict.tone = "bad";
       return verdict;
     }
@@ -580,7 +573,7 @@
     card.appendChild(el("span", "c-big", suit));
     const nickname = NICKNAMES[code];
     if (nickname) {
-      card.classList.add(code === "3♦" ? "is-mambaia" : "is-ronaldo");
+      card.classList.add(code === "3♦" ? "is-vision" : "is-ronaldo");
       card.appendChild(el("span", "tag", nickname));
       card.title = `${rank} de ${SUIT_NAMES[suit]} — ${nickname}`;
     } else {
@@ -695,16 +688,19 @@
       els.pileMeta.textContent = "";
     }
 
+    els.mambaiaLine.textContent = game.mambaia ? `mambaia da mesa: ${game.mambaia}` : "";
+    els.mambaiaLine.title = "mambaia é a menor carta que ainda não foi jogada";
+
     let note = "";
     let noteClass = "center-note";
     if (game.winner !== null && game.winner !== undefined) {
       note = `${seatName(state, game.winner)} bateu!`;
     } else if (game.mustInclude) {
       if (game.yourTurn) {
-        note = "SUA VEZ: abre o jogo com a mambaia (3♦)";
-        noteClass += " mambaia";
+        note = "SUA VEZ: abre o jogo com a visão dourada (3♦)";
+        noteClass += " destaque";
       } else {
-        note = `esperando ${seatName(state, game.turn)} abrir o jogo com a mambaia (3♦)…`;
+        note = `esperando ${seatName(state, game.turn)} abrir o jogo com a visão dourada (3♦)…`;
       }
     } else if (!cp) {
       note = game.yourTurn
@@ -909,6 +905,7 @@
       seatRight: document.getElementById("seat-right"),
       pile: document.getElementById("pile"),
       pileMeta: document.getElementById("pile-meta"),
+      mambaiaLine: document.getElementById("mambaia-line"),
       centerNote: document.getElementById("center-note"),
       selfName: document.getElementById("self-name"),
       turnChip: document.getElementById("turn-chip"),
